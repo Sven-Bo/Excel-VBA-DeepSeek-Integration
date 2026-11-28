@@ -6,7 +6,10 @@ Option Explicit
 ' Author: Sven Bosau
 ' Website: https://pythonandvba.com
 ' YouTube: https://youtube.com/@CodingIsFun
-' Version: 1.0
+' Version: 1.1 (November 2026)
+' Changes:     DeepSeek retired the model names "deepseek-chat" and
+'              "deepseek-reasoner" on July 24, 2026. The default model is now
+'              "deepseek-flash" with thinking mode turned off.
 ' Description: This module provides a custom Excel function
 '              to interact with the DeepSeek API for chat completions.
 ' Requirements: JSON Converter Module (Required for parsing JSON responses)
@@ -16,10 +19,18 @@ Option Explicit
 
 ' API Configuration
 Private Const API_KEY As String = "YOUR_API_KEY" ' Replace with your DeepSeek API key (https://platform.deepseek.com)
-Private Const API_URL As String = "https://api.deepseek.com/v1/chat/completions" ' DeepSeek API endpoint
-Private Const DEFAULT_MODEL As String = "deepseek-chat" ' Default model to use
+Private Const API_URL As String = "https://api.deepseek.com/chat/completions" ' DeepSeek API endpoint
+
+' MODEL: change this line to use another DeepSeek model (see "Available Models" below)
+Private Const DEFAULT_MODEL As String = "deepseek-flash" ' Default model to use
+
+' Thinking mode: "disabled" = fast, direct answers (like the old deepseek-chat)
+'                "enabled"  = the model reasons first (like the old deepseek-reasoner).
+'                             Slower, ignores temperature and the penalties, and
+'                             needs a higher max_tokens value.
+Private Const DEFAULT_THINKING As String = "disabled"
 Private Const DEFAULT_TEMPERATURE As Double = 0.7 ' Default temperature for creativity (0 to 2)
-Private Const DEFAULT_MAX_TOKENS As Long = 300 ' Maximum number of tokens to generate (between 1 and 8192)
+Private Const DEFAULT_MAX_TOKENS As Long = 300 ' Maximum number of tokens to generate
 Private Const DEFAULT_TOP_P As Double = 1 ' Default top_p for nucleus sampling (0 to 1)
 Private Const DEFAULT_FREQUENCY_PENALTY As Double = 0 ' Default frequency penalty (-2 to 2)
 Private Const DEFAULT_PRESENCE_PENALTY As Double = 0 ' Default presence penalty (-2 to 2)
@@ -27,9 +38,10 @@ Private Const DEFAULT_PRESENCE_PENALTY As Double = 0 ' Default presence penalty 
 ' HTTP Object Configuration
 Private Const USE_SERVER_XMLHTTP As Boolean = False ' Set to True to use MSXML2.ServerXMLHTTP (for server environments)
 
-' Available Models:
-' - deepseek-chat: General-purpose chat model
-' - deepseek-reasoner: Model optimized for reasoning tasks
+' Available Models (November 2026, https://api-docs.deepseek.com/quick_start/pricing):
+' - deepseek-flash: Fast and inexpensive general-purpose model (default)
+' - deepseek-v4-pro: Larger model for harder tasks
+' Note: "deepseek-chat" and "deepseek-reasoner" were retired on July 24, 2026.
 
 ' Get Your API Key:
 ' Visit https://platform.deepseek.com to sign up and get your API key.
@@ -39,9 +51,9 @@ Private Const USE_SERVER_XMLHTTP As Boolean = False ' Set to True to use MSXML2.
 ' Description: Sends a prompt to the DeepSeek API and returns the response.
 ' Parameters:
 '   - prompt: The input text/prompt for the API.
-'   - model (Optional): The model to use (default is "deepseek-chat").
+'   - model (Optional): The model to use (default is "deepseek-flash").
 '   - temperature (Optional): Controls randomness (0 = deterministic, 2 = creative).
-'   - max_tokens (Optional): Maximum number of tokens to generate (default is 4096).
+'   - max_tokens (Optional): Maximum number of tokens to generate (default is 300).
 '   - top_p (Optional): Nucleus sampling parameter (0 to 1, default is 1).
 '   - frequency_penalty (Optional): Penalizes repeated tokens (-2 to 2, default is 0).
 '   - presence_penalty (Optional): Encourages new topics (-2 to 2, default is 0).
@@ -57,7 +69,7 @@ Private Const USE_SERVER_XMLHTTP As Boolean = False ' Set to True to use MSXML2.
 '    Output: "The capital of France is Paris."
 '
 ' 2. Advanced Usage with Custom Parameters:
-'    =DS_Chat("Explain quantum computing in simple terms.", "deepseek-chat", 0.8, 512, 0.9, 0.5, 0.5)
+'    =DS_Chat("Explain quantum computing in simple terms.", "deepseek-flash", 0.8, 512, 0.9, 0.5, 0.5)
 '    Output: "Quantum computing is a type of computing that uses quantum bits (qubits) to perform calculations..."
 '
 ' 3. Using a Named Range for API Key:
@@ -110,7 +122,8 @@ Function DS_Chat(prompt As String, Optional model As String = DEFAULT_MODEL, _
     Dim requestBody As String
     requestBody = "{""model"": """ & model & """, ""messages"": [{""role"": ""user"", ""content"": """ & prompt & """}], " & _
                   """temperature"": " & temperature & ", ""max_tokens"": " & max_tokens & ", ""top_p"": " & top_p & ", " & _
-                  """frequency_penalty"": " & frequency_penalty & ", ""presence_penalty"": " & presence_penalty & "}"
+                  """frequency_penalty"": " & frequency_penalty & ", ""presence_penalty"": " & presence_penalty & ", " & _
+                  """thinking"": {""type"": """ & DEFAULT_THINKING & """}}"
     
     ' Send the request
     http.Open "POST", API_URL, False
@@ -129,8 +142,13 @@ Function DS_Chat(prompt As String, Optional model As String = DEFAULT_MODEL, _
         ' Extract the completion text
         DS_Chat = json("choices")(1)("message")("content")
     Else
-        ' Handle API errors
-        DS_Chat = "API Error: " & http.Status & " - " & http.statusText
+        ' Handle API errors: show the error message returned by DeepSeek
+        Dim errorMessage As String
+        errorMessage = http.statusText
+        On Error Resume Next
+        errorMessage = JsonConverter.ParseJson(http.responseText)("error")("message")
+        On Error GoTo ErrorHandler
+        DS_Chat = "API Error: " & http.Status & " - " & errorMessage
     End If
     
     ' Clear status bar and restore settings

@@ -2,6 +2,10 @@
 
 Use this Excel module to send chat prompts to the DeepSeek API. You can customize the prompt, model, and other parameters right in your worksheet.
 
+> **Updated November 2026:** DeepSeek retired the model names `deepseek-chat` and `deepseek-reasoner` on July 24, 2026. `mDeepSeek.bas` now uses `deepseek-flash` by default and turns thinking mode off, so the answers stay fast and direct like `deepseek-chat` in the video. To change the model, edit the `DEFAULT_MODEL` constant (or pass a model name to `DS_Chat`). To let the model reason first, like the old `deepseek-reasoner`, set `DEFAULT_THINKING` to `"enabled"` and use a higher `max_tokens` value. Current models: [DeepSeek models & pricing](https://api-docs.deepseek.com/quick_start/pricing). API errors now show DeepSeek's error message in the cell.
+>
+> If the `mDeepSeek` module in `DeepSeek_Demo.xlsm` still shows `deepseek-chat` in the VBA editor, delete that module and import the updated `mDeepSeek.bas` (VBA editor > File > Import File...).
+
 
 ## Video Tutorial
 [![YouTube Video](https://img.youtube.com/vi/ln8oxm9Gvjs/0.jpg)](https://youtu.be/ln8oxm9Gvjs)
@@ -38,7 +42,7 @@ Use these optional parameters to fine-tune your prompt:
    [presence_penalty]
 )
 ```
-- **model:** Choose `"deepseek-chat"` or `"deepseek-reasoner"`.
+- **model:** Choose `"deepseek-flash"` (default) or `"deepseek-v4-pro"`.
 - **temperature:** Adjust creativity (0–2).
 - **max_tokens:** Set token limit.
 - **top_p:** Use nucleus sampling (0–1).
